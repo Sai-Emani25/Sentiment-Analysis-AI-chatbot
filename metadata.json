@@ -1,0 +1,8 @@
+{
+  "name": "Sentiment Analysis Tool",
+  "description": "Next-Generation Sentiment Analysis and Insights Engine powered by Gemini & Google Cloud",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
