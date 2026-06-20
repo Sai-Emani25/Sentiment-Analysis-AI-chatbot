@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { 
   ArrowRight, 
   RefreshCw, 
   MessageSquare, 
   Volume2, 
   VolumeX, 
-  Trash2
+  Trash2,
+  Activity
 } from "lucide-react";
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 
 export default function App() {
   // Chatbot State Managers
@@ -19,6 +21,29 @@ export default function App() {
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+
+  // Compute sentiment trends for dashboard
+  const sentimentData = useMemo(() => {
+    return chatMessages
+      .filter(m => m.role === "user")
+      .map((m, i) => {
+        const textLower = m.content.toLowerCase();
+        let score = 0;
+        let label = "Neutral";
+        if (textLower.includes("love") || textLower.includes("great") || textLower.includes("wonderful") || textLower.includes("good") || textLower.includes("awesome") || textLower.includes("best") || textLower.includes("happy")) {
+          score = 1;
+          label = "Positive";
+        } else if (textLower.includes("broken") || textLower.includes("bad") || textLower.includes("sucks") || textLower.includes("fail") || textLower.includes("angry") || textLower.includes("hate") || textLower.includes("terrible")) {
+          score = -1;
+          label = "Negative";
+        }
+        return {
+          query: i + 1,
+          score,
+          sentiment: label
+        };
+      });
+  }, [chatMessages]);
 
   // Speech helper to fulfill "chatbot that can talk" in premium style
   const speakMessage = (text: string) => {
@@ -101,7 +126,7 @@ export default function App() {
       
       {/* Dynamic Header */}
       <header className="border-b border-slate-900 bg-slate-900/40 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-neon-lime rounded-xl text-slate-950 shadow-lg shadow-neon-lime/10">
               <MessageSquare className="w-5 h-5" />
@@ -140,10 +165,10 @@ export default function App() {
       </header>
 
       {/* Main Dedicated Workspace */}
-      <main className="max-w-3xl w-full mx-auto px-4 py-8 flex-1 flex flex-col justify-center">
+      <main className="max-w-6xl w-full mx-auto px-4 py-8 flex-1 grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         
         {/* Chat Console container */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl relative overflow-hidden flex flex-col justify-between min-h-[500px] space-y-6">
+        <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl relative overflow-hidden flex flex-col justify-between min-h-[500px] h-full space-y-6">
           
           {/* Header metadata */}
           <div className="border-b border-slate-850 pb-3 flex items-center justify-between">
@@ -246,11 +271,90 @@ export default function App() {
           </div>
         </div>
 
+        {/* Sentiment Trend Dashboard */}
+        <div className="lg:col-span-1 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl relative overflow-hidden flex flex-col h-full min-h-[500px]">
+          <div className="border-b border-slate-850 pb-3 flex items-center justify-between mb-4">
+            <h3 className="text-sm font-mono font-bold text-slate-300 flex items-center gap-2">
+              <Activity className="w-4 h-4 text-neon-lime" />
+              Live Sentiment Trend
+            </h3>
+          </div>
+          
+          <div className="flex-1 w-full relative min-h-[300px]">
+            {sentimentData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={sentimentData}>
+                  <defs>
+                    <linearGradient id="colorScore" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#84cc16" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#84cc16" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+                  <XAxis 
+                    dataKey="query" 
+                    stroke="#475569" 
+                    tick={{ fill: '#475569', fontSize: 10, fontFamily: 'monospace' }}
+                    tickFormatter={(val) => `Q${val}`}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis 
+                    domain={[-1, 1]} 
+                    ticks={[-1, 0, 1]} 
+                    tickFormatter={(val) => {
+                      if (val === 1) return 'POS';
+                      if (val === 0) return 'NEU';
+                      if (val === -1) return 'NEG';
+                      return '';
+                    }}
+                    stroke="#475569" 
+                    tick={{ fill: '#475569', fontSize: 10, fontFamily: 'monospace' }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={35}
+                  />
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: '#020617', 
+                      borderColor: '#1e293b',
+                      borderRadius: '0.5rem',
+                      fontFamily: 'monospace',
+                      fontSize: '10px'
+                    }}
+                    itemStyle={{ color: '#84cc16' }}
+                    labelStyle={{ color: '#94a3b8', marginBottom: '4px' }}
+                    formatter={(value: any, name: string, props: any) => [props.payload.sentiment, 'Sentiment']}
+                    labelFormatter={(label) => `Query ${label}`}
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="score" 
+                    stroke="#84cc16" 
+                    fillOpacity={1} 
+                    fill="url(#colorScore)" 
+                    strokeWidth={2}
+                    animationDuration={500}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center text-xs font-mono text-slate-600">
+                Awaiting user queries...
+              </div>
+            )}
+          </div>
+          
+          <div className="mt-4 pt-4 border-t border-slate-850 text-[10px] font-mono text-slate-500 leading-relaxed">
+            Continuously tracking query sentiment based on real-time NLP heuristics (Positive, Neutral, Negative).
+          </div>
+        </div>
+
       </main>
 
       {/* Minimal clean footer */}
       <footer className="border-t border-slate-900 bg-slate-950 py-6 mt-12 w-full">
-        <div className="max-w-3xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-[10px] text-slate-500 font-mono">
             © 2026 Sentiment Analyser Portal • Connected to Gemini API
           </div>

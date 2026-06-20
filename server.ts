@@ -475,11 +475,19 @@ If the user inputs raw review text for analysis, you can also offer a casual inl
         const scoreRating = textLower.includes("love") || textLower.includes("great") || textLower.includes("wonderful") ? "Positive" : textLower.includes("broken") || textLower.includes("bad") || textLower.includes("sucks") || textLower.includes("fail") ? "Negative" : "Neutral";
         reply = `Interesting query! I am parsing your statement: "${lastUserMessage}".\n\n` +
                 `Our preloaded classification would classify this as **${scoreRating}** sentiment with deep emotion signals.`;
+        
+        return res.json({
+          success: true,
+          reply: reply,
+          sentiment: scoreRating,
+          isRealGemini: false,
+        });
       }
 
       return res.json({
         success: true,
         reply: reply,
+        sentiment: "Neutral",
         isRealGemini: false,
       });
     }
